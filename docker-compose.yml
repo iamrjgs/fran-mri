@@ -1,0 +1,29 @@
+services:
+  app:
+    build: ./app
+    ports:
+      # Bound to localhost only: this serves personal medical images.
+      - "127.0.0.1:${FRAN_PORT:-8080}:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      FRAN_DATA: /data
+      FRAN_POLL_SECONDS: "5"
+      # A folder must be unchanged this long before ingest (lets copies finish).
+      FRAN_SETTLE_SECONDS: "15"
+    restart: unless-stopped
+
+  segmenter:
+    build: ./segmenter
+    # FreeSurfer images are x86-64 only. On Apple Silicon this runs under emulation.
+    platform: linux/amd64
+    volumes:
+      - ./data:/data
+      - ./license.txt:/license/license.txt:ro
+    environment:
+      FS_LICENSE: /license/license.txt
+      FRAN_DATA: /data
+      SYNTHSEG_THREADS: "${SYNTHSEG_THREADS:-4}"
+      SYNTHSEG_ROBUST: "${SYNTHSEG_ROBUST:-1}"
+      SYNTHSEG_PARC: "${SYNTHSEG_PARC:-1}"
+    restart: unless-stopped

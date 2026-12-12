@@ -1,0 +1,13 @@
+# Imaging data is personal health information: never commit it.
+data/**
+!data/README.md
+
+# FreeSurfer license (personal)
+license.txt
+
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.DS_Store

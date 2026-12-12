@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fran-mri</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>fran-mri</h1>
+  <span id="queue" class="muted"></span>
+  <div class="spacer"></div>
+  <label class="btn">Upload DICOM folder
+    <input id="up-folder" type="file" webkitdirectory directory multiple hidden>
+  </label>
+  <label class="btn secondary">Upload files / .zip
+    <input id="up-files" type="file" multiple hidden>
+  </label>
+</header>
+<div id="upload-msg" class="banner hidden"></div>
+
+<main>
+  <section class="panel" id="structures-panel">
+    <h2>Structures</h2>
+    <input id="struct-filter" type="search" placeholder="Filter (e.g. hippocampus)">
+    <div class="row">
+      <label><input type="radio" name="norm" value="none" checked> mL</label>
+      <label><input type="radio" name="norm" value="icv"> % of intracranial volume</label>
+    </div>
+    <div id="struct-list"></div>
+  </section>
+
+  <section class="content">
+    <div class="panel">
+      <h2>Volumes over time</h2>
+      <div class="charts">
+        <div><h3>MRI</h3><canvas id="chart-MR"></canvas><p id="empty-MR" class="muted">No segmented MRI yet.</p></div>
+        <div><h3>CT</h3><canvas id="chart-CT"></canvas><p id="empty-CT" class="muted">No segmented CT yet.</p></div>
+      </div>
+      <p class="muted small">CT and MRI are plotted separately on purpose: SynthSeg volumes from CT are less precise and
+        not directly comparable with MRI volumes. Hollow points have a low SynthSeg QC score.</p>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <h2>Images over time</h2>
+        <div class="spacer"></div>
+        <select id="strip-plane"><option>coronal</option><option>axial</option><option>sagittal</option></select>
+      </div>
+      <p class="muted small">Each scan is cut through the centre of the selected structures and coloured by them.
+        Scans are not registered to each other, so positions are approximate.</p>
+      <h3>MRI</h3><div class="strip" id="strip-MR"></div>
+      <h3>CT</h3><div class="strip" id="strip-CT"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Scans</h2>
+      <table id="studies">
+        <thead><tr><th>Date</th><th>Mod.</th><th>Study</th><th>Segmented from</th><th>QC</th><th>Status</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="viewer">
+  <div class="row">
+    <h2 id="v-title"></h2>
+    <div class="spacer"></div>
+    <button class="btn secondary" onclick="document.getElementById('viewer').close()">Close</button>
+  </div>
+  <div class="viewer-body">
+    <div>
+      <div class="row">
+        <div class="seg-buttons" id="v-planes">
+          <button data-plane="axial">Axial</button><button data-plane="coronal" class="on">Coronal</button><button data-plane="sagittal">Sagittal</button>
+        </div>
+        <label><input type="checkbox" id="v-overlay" checked> Overlay</label>
+        <label><input type="checkbox" id="v-only" checked> Selected structures only</label>
+        <label>Opacity <input type="range" id="v-opacity" min="0" max="1" step="0.05" value="0.45"></label>
+      </div>
+      <img id="v-img" alt="slice">
+      <input type="range" id="v-slider" min="0" max="1" value="0">
+      <div class="muted small" id="v-pos"></div>
+    </div>
+    <div class="v-side">
+      <h3>Series</h3>
+      <p class="muted small">The highlighted series was used for segmentation. Choose another to re-run.</p>
+      <div id="v-series"></div>
+      <button class="btn secondary" id="v-auto">Back to automatic choice</button>
+      <h3>QC</h3>
+      <div id="v-qc" class="small"></div>
+    </div>
+  </div>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

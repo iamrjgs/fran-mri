@@ -15,13 +15,11 @@ services:
 
   segmenter:
     build: ./segmenter
-    # FreeSurfer images are x86-64 only. On Apple Silicon this runs under emulation.
+    # TensorFlow 2.2 wheels are x86-64 only. On Apple Silicon this runs under emulation.
     platform: linux/amd64
     volumes:
       - ./data:/data
-      - ./license.txt:/license/license.txt:ro
     environment:
-      FS_LICENSE: /license/license.txt
       FRAN_DATA: /data
       SYNTHSEG_THREADS: "${SYNTHSEG_THREADS:-4}"
       SYNTHSEG_ROBUST: "${SYNTHSEG_ROBUST:-1}"

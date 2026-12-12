@@ -2,8 +2,8 @@
 data/**
 !data/README.md
 
-# FreeSurfer license (personal)
-license.txt
+# SynthSeg model weights (downloaded separately, see segmenter/models/README.md)
+segmenter/models/*.h5
 
 .env
 __pycache__/

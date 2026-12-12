@@ -2,7 +2,7 @@
 
 A local web app for one person's longitudinal brain imaging (CT and MRI). You add raw DICOM.
 The app sorts it, converts it to NRRD, segments the brain automatically with
-[SynthSeg](https://surfer.nmr.mgh.harvard.edu/fswiki/SynthSeg) on CPU, and shows a dashboard of
+[SynthSeg](https://github.com/BBillot/SynthSeg) (standalone, CPU only), and shows a dashboard of
 images and structure volumes over time.
 
 > Research/personal tool. Not a medical device. Don't use it for diagnosis.
@@ -16,7 +16,7 @@ data/dicom/inbox ──► sorted to data/dicom/{CT,MR}/<study>/<series>/
                data/nrrd/{CT,MR}/<study>/*.nrrd   (every convertible series + study.json)
                       │  best series picked automatically
                       ▼
-               data/jobs/pending ──► segmenter container (mri_synthseg --robust --parc, CPU)
+               data/jobs/pending ──► segmenter container (SynthSeg --robust --parc [--ct], CPU)
                       │
                       ▼
                data/seg/{CT,MR}/<study>/  segmentation (.nii.gz + .nrrd), volumes, QC
@@ -30,7 +30,7 @@ Two containers share `./data`:
 | service     | what it does |
 |-------------|--------------|
 | `app`       | FastAPI + dashboard. Watches the DICOM folders, converts series, chooses the series to segment, queues jobs, reads the results. |
-| `segmenter` | FreeSurfer 7.4.1 image running `mri_synthseg` on CPU, one job at a time. |
+| `segmenter` | Standalone SynthSeg (Python 3.8, TensorFlow 2.2) on CPU, one job at a time. CT scans get SynthSeg's `--ct` mode. |
 
 ### Why SynthSeg (and not TotalSegmentator)
 
@@ -62,9 +62,9 @@ different series and re-run, or go back to the automatic choice.
 
 1. **Install Docker Desktop** and give it at least **8 GB of memory** (Settings → Resources).
    SynthSeg's robust model on a large scan can use more than that. If segmentation dies with exit code 137, raise the limit.
-2. **Get a FreeSurfer license** (free): register at
-   <https://surfer.nmr.mgh.harvard.edu/registration.html>. Save the emailed `license.txt` in the repo
-   root, next to `docker-compose.yml`. It's git-ignored.
+2. **Download the SynthSeg model weights** (one time). Follow
+   [`segmenter/models/README.md`](segmenter/models/README.md): download the author's zip and copy the
+   `.h5` files into `segmenter/models/`. They're git-ignored.
 3. Optionally copy `.env.example` to `.env` and set `SYNTHSEG_THREADS` to about your core count minus one.
 4. Start it:
 
@@ -72,11 +72,12 @@ different series and re-run, or go back to the automatic choice.
    docker compose up --build -d
    ```
 
-   The first build pulls the FreeSurfer image, which is several GB. Then open <http://localhost:8080>.
+   The first build downloads TensorFlow and the SynthSeg code, which takes a few minutes. Then open <http://localhost:8080>.
 
-**Apple Silicon Macs:** FreeSurfer images are x86-64 only, so the segmenter runs under emulation.
-Enable *Use Rosetta for x86/amd64 emulation* in Docker Desktop. Segmentation will be several times
-slower but still unattended.
+**Apple Silicon Macs:** SynthSeg needs TensorFlow 2.2, which only exists for x86-64, so the segmenter
+runs under emulation. Enable *Use Rosetta for x86/amd64 emulation* in Docker Desktop. Segmentation will
+be slower but still unattended. If TensorFlow crashes on import under emulation, tell me and I'll look at
+alternatives (e.g. the ONNX conversion of SynthSeg 2.0).
 
 ## Adding scans
 
@@ -107,7 +108,7 @@ See [`data/README.md`](data/README.md). For each study, `seg/<MOD>/<study>/` con
 | file | content |
 |------|---------|
 | `input.nii.gz` | the series that was segmented |
-| `segmentation.nii.gz` / `.nrrd` | SynthSeg labels (FreeSurfer label IDs), 1 mm isotropic |
+| `segmentation.nii.gz` / `.nrrd` | SynthSeg labels (standard FreeSurfer label IDs), 1 mm isotropic |
 | `resampled.nii.gz` | input resampled to the segmentation grid (used by the viewer) |
 | `synthseg_volumes.csv`, `synthseg_qc.csv` | SynthSeg's own volume and QC tables |
 | `volumes.json` | per-label volumes from voxel counts, ICV and QC (used by the dashboard) |
@@ -127,6 +128,6 @@ FRAN_DATA=../data uvicorn fran.main:app --reload --port 8080
 
 ## Privacy
 
-Everything runs locally. The dashboard is bound to `127.0.0.1` only, and `data/` and `license.txt` are
+Everything runs locally. The dashboard is bound to `127.0.0.1` only, and `data/` and the model weights are
 git-ignored, so imaging never ends up in the repo. The page loads Chart.js from the jsDelivr CDN. No
 data is sent with that request.

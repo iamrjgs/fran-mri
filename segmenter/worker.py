@@ -1,12 +1,11 @@
 """SynthSeg worker.
 
-Polls data/jobs/pending for job files written by the app, runs mri_synthseg on CPU,
-and moves each job to jobs/done or jobs/failed. Standard library only, so it runs under
-FreeSurfer's bundled Python. Keep it compatible with Python 3.8.
+Polls data/jobs/pending for job files written by the app, runs standalone SynthSeg
+(scripts/commands/SynthSeg_predict.py) on CPU, and moves each job to jobs/done or jobs/failed.
+Standard library only; must stay compatible with Python 3.8 (SynthSeg's runtime).
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -18,6 +17,8 @@ POLL = float(os.environ.get("FRAN_POLL_SECONDS", "5"))
 THREADS = int(os.environ.get("SYNTHSEG_THREADS", "4"))
 ROBUST = os.environ.get("SYNTHSEG_ROBUST", "1") == "1"
 PARC = os.environ.get("SYNTHSEG_PARC", "1") == "1"
+SYNTHSEG_HOME = os.environ.get("SYNTHSEG_HOME", "/opt/SynthSeg")
+PREDICT = os.path.join(SYNTHSEG_HOME, "scripts", "commands", "SynthSeg_predict.py")
 
 
 def log(msg):
@@ -58,7 +59,7 @@ def write_status(outdir, state, **extra):
 def run_job(job):
     outdir = job["outdir"]
     cmd = [
-        "mri_synthseg",
+        sys.executable, PREDICT,
         "--i", job["input"],
         "--o", os.path.join(outdir, "segmentation.nii.gz"),
         "--vol", os.path.join(outdir, "synthseg_volumes.csv"),
@@ -71,6 +72,8 @@ def run_job(job):
         cmd.append("--robust")
     if job.get("parc", PARC):
         cmd.append("--parc")
+    if job.get("modality") == "CT":
+        cmd.append("--ct")  # clip Hounsfield units to [0, 80] as SynthSeg expects for CT
     log("running: " + " ".join(cmd))
     with open(os.path.join(outdir, "synthseg.log"), "w") as logf:
         started = time.time()
@@ -79,11 +82,9 @@ def run_job(job):
 
 
 def main():
-    if not shutil.which("mri_synthseg"):
-        log("mri_synthseg not found on PATH; is FreeSurfer set up?")
+    if not os.path.exists(PREDICT):
+        log("SynthSeg not found at " + PREDICT)
         sys.exit(1)
-    if not os.path.exists(os.environ.get("FS_LICENSE", "")):
-        log("WARNING: FreeSurfer license not found at $FS_LICENSE; mri_synthseg may refuse to run.")
     ensure_dirs()
     recover_stale()
     log("worker ready (threads=%d robust=%s parc=%s)" % (THREADS, ROBUST, PARC))
@@ -112,7 +113,7 @@ def main():
                 json.dump(job, f, indent=2)
             os.replace(run_path, os.path.join(JOBS, dest, name))
             if not ok:
-                write_status(job["outdir"], "failed", error="mri_synthseg exited with code %d; see synthseg.log" % rc)
+                write_status(job["outdir"], "failed", error="SynthSeg exited with code %d; see synthseg.log" % rc)
             log("%s %s in %.0fs" % (name, dest, seconds))
         except Exception:
             log("job %s crashed:\n%s" % (name, traceback.format_exc()))
